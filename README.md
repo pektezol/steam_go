@@ -1,43 +1,30 @@
 # steam_go
 
-Simple Steam auth util in Golang. Forked and better version.
+Steam OpenID login and player summaries for Go.
 
-### Installation
+## Installation
+
+```sh
+go get github.com/pektezol/steam_go
 ```
-$ go get github.com/pektezol/steam_go
-```
-### Usage
-Just <code>go run main.go</code> in example dir and open [localhost:8081/login](http://localhost:8081/login) link to see how it works
 
-Code from ./example/main.go:
-```
-package main
+## Usage
 
-import (
-	"net/http"
+Run `go run ./example` from the repository root, then open
+[localhost:8081/login](http://localhost:8081/login). The [example handler](example/main.go)
+shows how to start a login and bind the signed callback to the initiating browser
+using a random state and a short-lived cookie.
 
-	"github.com/pektezol/steam_go"
-)
+Use `steam_go.NewOpenIDWithOrigin(r, "https://example.com")` with the configured
+public origin of your application. Use HTTPS and a Secure cookie in production.
+If you use `steam_go.NewOpenID(r, true)`, only accept requests from a trusted
+proxy that overwrites `X-Forwarded-Host` and `X-Forwarded-Proto`.
+With proxy mode disabled, restrict accepted request hosts at your server or proxy.
+An invalid origin or request makes `AuthUrl()` return an empty string.
 
-func loginHandler(w http.ResponseWriter, r *http.Request) {
-	opID := steam_go.NewOpenID(r)
-	switch opID.Mode() {
-	case "":
-		http.Redirect(w, r, opID.AuthUrl(), 301)
-	case "cancel":
-		w.Write([]byte("Authorization cancelled"))
-	default:
-		steamID, err := opID.ValidateAndGetID()
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-		}
-		// Do whatever you want with steam id
-		w.Write([]byte(steamID))
-	}
-}
+Callback verification checks nonce freshness and tracks accepted nonces within
+each process. Steam's direct verification provides provider-side replay
+protection across application instances under OpenID 2.0.
 
-func main() {
-	http.HandleFunc("/login", loginHandler)
-	http.ListenAndServe(":8081", nil)
-}
-```
+Use `steam_go.GetPlayerSummaries(steamID, apiKey)` for a player lookup. It
+returns an error when Steam returns no matching players.
