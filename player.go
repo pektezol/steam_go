@@ -2,9 +2,9 @@ package steam_go
 
 import (
 	"encoding/json"
-	"fmt"
-	"io"
+	"errors"
 	"net/http"
+	"net/url"
 )
 
 type PlayerSummaries struct {
@@ -32,12 +32,12 @@ type PlayerSummaries struct {
 }
 
 func GetPlayerSummaries(steamId, apiKey string) (*PlayerSummaries, error) {
-	url := fmt.Sprintf("http://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/?key=%s&steamids=%s", apiKey, steamId)
-	resp, err := http.Get(url)
+	query := url.Values{"key": {apiKey}, "steamids": {steamId}}
+	req, err := http.NewRequest(http.MethodGet, "https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?"+query.Encode(), nil)
 	if err != nil {
-		return nil, err
+		return nil, errors.New("could not create Steam request")
 	}
-	body, err := io.ReadAll(resp.Body)
+	body, err := readSteamResponse(req)
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +48,10 @@ func GetPlayerSummaries(steamId, apiKey string) (*PlayerSummaries, error) {
 	}
 	var data Result
 	if err := json.Unmarshal(body, &data); err != nil {
-		return nil, err
+		return nil, errors.New("invalid Steam player response")
 	}
-	return &data.Response.Players[0], err
+	if len(data.Response.Players) == 0 {
+		return nil, errors.New("no players returned by Steam")
+	}
+	return &data.Response.Players[0], nil
 }
